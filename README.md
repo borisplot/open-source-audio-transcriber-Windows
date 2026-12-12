@@ -4,9 +4,9 @@ An open-source Windows desktop app for transcribing audio and video locally with
 
 ## Portable app
 
-The app is distributed as one Windows executable. It does not need an installer, Python, or a separate package setup. Download [`Windows Audio Transcriber.exe`](downloads/Windows%20Audio%20Transcriber.exe) from this repository and run it. The **Build Windows portable executable** workflow also builds it from source for each push.
+The app is distributed as a portable folder inside a ZIP. Extract the complete ZIP to a folder you can write to, then run `Windows Audio Transcriber.exe`. No Python installation or setup is required. Run `install.bat` if you want a desktop shortcut named **Audio Transcriber**. The shortcut points to the extracted folder, so keep the folder together and in place.
 
-The first transcription downloads the selected Whisper model and needs an internet connection. The model cache is stored in `%LOCALAPPDATA%\OpenSourceAudioTranscriber\model_cache`; transcription then runs locally on the CPU. The executable can be copied and run from another folder or a USB drive.
+The first transcription downloads the selected Whisper model and needs an internet connection. Model downloads, diagnostic and success logs, and temporary files are stored in `model_cache`, `logs`, and `temp` beside the executable. This keeps the app's runtime files together and lets you move the whole folder to another Windows PC. Use a writable folder (for example, Documents or a USB drive), not `Program Files`.
 
 ## Features
 
@@ -15,7 +15,7 @@ The first transcription downloads the selected Whisper model and needs an intern
 - Automatic language detection or a selectable language
 - Timestamped transcript, saved beside the source recording
 - Transcript preview and a copy in Downloads
-- Diagnostic details saved to `%LOCALAPPDATA%\OpenSourceAudioTranscriber\transcription_error.log` when an error occurs
+- Success and diagnostic logs saved in the portable folder's `logs` directory
 
 Supported formats include MP3, WAV, M4A, FLAC, OGG, AAC, WMA, MP4, MOV, and MKV.
 
@@ -29,7 +29,7 @@ py -3.12 -m venv .venv
 .\build_windows.ps1
 ```
 
-The executable is written to `dist\Windows Audio Transcriber.exe`. The build collects Tkinter, faster-whisper's model assets, and the drag-and-drop extension. The GitHub Actions workflow builds the same portable executable on every push and on manual runs. Download the executable from the workflow run's artifact.
+The portable folder and `dist\Windows-Audio-Transcriber-Portable.zip` are written under `dist`. The build collects Tkinter, faster-whisper's model assets, and the drag-and-drop extension. The GitHub Actions workflow builds the ZIP on every push and on manual runs. Download the ZIP from the workflow run's artifact.
 
 ## License
 

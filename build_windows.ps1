@@ -33,7 +33,7 @@ try {
     }
 
     $arguments = @(
-        '--noconfirm', '--clean', '--windowed', '--onefile',
+        '--noconfirm', '--clean', '--windowed', '--onedir',
         '--name', 'Windows Audio Transcriber',
         '--icon', $iconPath,
         '--hidden-import', 'tkinter',
@@ -60,7 +60,17 @@ try {
         throw 'PyInstaller failed to build the portable executable.'
     }
 
-    Write-Host 'Built dist\Windows Audio Transcriber.exe'
+    $packagePath = Join-Path $distPath 'Windows Audio Transcriber'
+    Copy-Item (Join-Path $projectRoot 'packaging\install.bat') $packagePath -Force
+    Copy-Item (Join-Path $projectRoot 'packaging\install.ps1') $packagePath -Force
+    Copy-Item (Join-Path $projectRoot 'README.md') (Join-Path $packagePath 'README.txt') -Force
+
+    $zipPath = Join-Path $distPath 'Windows-Audio-Transcriber-Portable.zip'
+    if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+    Compress-Archive -Path (Join-Path $packagePath '*') -DestinationPath $zipPath -CompressionLevel Optimal
+
+    Write-Host 'Built portable folder: dist\Windows Audio Transcriber'
+    Write-Host 'Built portable ZIP: dist\Windows-Audio-Transcriber-Portable.zip'
 }
 finally {
     Pop-Location
