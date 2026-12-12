@@ -6,6 +6,8 @@ build/
 dist/
 *.spec
 *.exe
+!downloads/
+!downloads/*.exe
 model_cache/
 audio_transcriber_app/model_cache/
 *.log

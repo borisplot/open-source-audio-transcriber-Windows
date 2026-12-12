@@ -4,7 +4,7 @@ An open-source Windows desktop app for transcribing audio and video locally with
 
 ## Portable app
 
-The app is distributed as one Windows executable. It does not need an installer, Python, or a separate package setup. Download `Windows Audio Transcriber.exe` from the **Build Windows portable executable** workflow artifact, then run it.
+The app is distributed as one Windows executable. It does not need an installer, Python, or a separate package setup. Download [`Windows Audio Transcriber.exe`](downloads/Windows%20Audio%20Transcriber.exe) from this repository and run it. The **Build Windows portable executable** workflow also builds it from source for each push.
 
 The first transcription downloads the selected Whisper model and needs an internet connection. The model cache is stored in `%LOCALAPPDATA%\OpenSourceAudioTranscriber\model_cache`; transcription then runs locally on the CPU. The executable can be copied and run from another folder or a USB drive.
 
