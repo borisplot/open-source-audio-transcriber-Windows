@@ -27,7 +27,9 @@ try {
     $workPath = Join-Path $projectRoot 'build'
     $appPath = Join-Path $projectRoot 'app.py'
 
-    & $python -c 'import sys, tkinter; print("Using Python", sys.version.split()[0])'
+    # Keep this snippet free of nested quotes: Windows PowerShell 5.1 can
+    # strip embedded quotes when constructing arguments for native programs.
+    & $python -c 'import sys, tkinter; print(sys.version)'
     if ($LASTEXITCODE -ne 0) {
         throw 'The selected Python needs to include Tcl/Tk. See the Python 3.12 build instructions in README.md.'
     }
