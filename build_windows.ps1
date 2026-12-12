@@ -1,9 +1,20 @@
+param(
+    [string]$PythonPath
+)
+
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Push-Location $projectRoot
 try {
-    $python = Join-Path $projectRoot '.venv\Scripts\python.exe'
-    if (-not (Test-Path -LiteralPath $python)) {
+    $python = $PythonPath
+    if ($python) {
+        if (-not (Test-Path -LiteralPath $python)) {
+            throw "Python was not found at: $python"
+        }
+    } else {
+        $python = Join-Path $projectRoot '.venv\Scripts\python.exe'
+    }
+    if (-not $PythonPath -and -not (Test-Path -LiteralPath $python)) {
         $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
         if (-not $pythonCommand) {
             throw 'Python 3.12 was not found. Follow the build steps in README.md first.'
@@ -11,21 +22,28 @@ try {
         $python = $pythonCommand.Source
     }
 
-    & $python -c 'import sys, tkinter; print("Using Python", sys.version.split()[0])'
+    $iconPath = Join-Path $projectRoot 'assets\audio_transcriber.ico'
+    $distPath = Join-Path $projectRoot 'dist'
+    $workPath = Join-Path $projectRoot 'build'
+    $appPath = Join-Path $projectRoot 'app.py'
+
+    # Keep this snippet free of nested quotes: Windows PowerShell 5.1 can
+    # strip embedded quotes when constructing arguments for native programs.
+    & $python -c 'import sys, tkinter; print(sys.version)'
     if ($LASTEXITCODE -ne 0) {
         throw 'The selected Python needs to include Tcl/Tk. See the Python 3.12 build instructions in README.md.'
     }
 
     $arguments = @(
-        '--noconfirm', '--clean', '--windowed', '--onefile',
+        '--noconfirm', '--clean', '--windowed', '--onedir',
         '--name', 'Windows Audio Transcriber',
-        '--icon', 'assets\audio_transcriber.ico',
+        '--icon', $iconPath,
         '--hidden-import', 'tkinter',
         '--collect-all', 'tkinterdnd2',
         '--collect-data', 'faster_whisper',
-        '--distpath', 'dist',
-        '--workpath', 'build',
-        '--specpath', 'build'
+        '--distpath', $distPath,
+        '--workpath', $workPath,
+        '--specpath', $workPath
     )
 
     # Some managed Python builds add a local certificate deny-list to ssl.py.
@@ -34,17 +52,27 @@ try {
     $sslDenyList = Join-Path (Split-Path -Parent $sslModule) 'codex-rejected-cas.pem'
     if (Test-Path -LiteralPath $sslDenyList) {
         $arguments += @(
-            '--runtime-hook', 'packaging\ssl_runtime_hook.py',
+            '--runtime-hook', (Join-Path $projectRoot 'packaging\ssl_runtime_hook.py'),
             '--add-data', "$sslDenyList;."
         )
     }
 
-    & $python -m PyInstaller @arguments 'app.py'
+    & $python -m PyInstaller @arguments $appPath
     if ($LASTEXITCODE -ne 0) {
         throw 'PyInstaller failed to build the portable executable.'
     }
 
-    Write-Host 'Built dist\Windows Audio Transcriber.exe'
+    $packagePath = Join-Path $distPath 'Windows Audio Transcriber'
+    Copy-Item (Join-Path $projectRoot 'packaging\install.bat') $packagePath -Force
+    Copy-Item (Join-Path $projectRoot 'packaging\install.ps1') $packagePath -Force
+    Copy-Item (Join-Path $projectRoot 'README.md') (Join-Path $packagePath 'README.txt') -Force
+
+    $zipPath = Join-Path $distPath 'Windows-Audio-Transcriber-Portable.zip'
+    if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+    Compress-Archive -Path (Join-Path $packagePath '*') -DestinationPath $zipPath -CompressionLevel Optimal
+
+    Write-Host 'Built portable folder: dist\Windows Audio Transcriber'
+    Write-Host 'Built portable ZIP: dist\Windows-Audio-Transcriber-Portable.zip'
 }
 finally {
     Pop-Location

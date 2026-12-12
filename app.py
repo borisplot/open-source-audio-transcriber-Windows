@@ -4,6 +4,7 @@ import shutil
 import sys
 import threading
 import traceback
+import logging
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -19,15 +20,36 @@ except Exception:
 
 
 if getattr(sys, "frozen", False):
-    APP_DIR = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "OpenSourceAudioTranscriber"
-    APP_DIR.mkdir(parents=True, exist_ok=True)
+    # Keep writable state beside the executable so the whole folder is portable.
+    APP_DIR = Path(sys.executable).resolve().parent
 else:
     APP_DIR = Path(__file__).resolve().parent
+LOG_DIR = APP_DIR / "logs"
 CACHE_DIR = APP_DIR / "model_cache"
+TEMP_DIR = APP_DIR / "temp"
+for directory in (LOG_DIR, CACHE_DIR, TEMP_DIR):
+    directory.mkdir(parents=True, exist_ok=True)
+
+# Libraries that use tempfile (including model runtimes) inherit these paths.
+for variable in ("TEMP", "TMP", "TMPDIR"):
+    os.environ[variable] = str(TEMP_DIR)
+os.environ["HF_HOME"] = str(CACHE_DIR)
+os.environ["HF_HUB_CACHE"] = str(CACHE_DIR / "hub")
+os.environ["TORCH_HOME"] = str(CACHE_DIR / "torch")
+os.environ["XDG_CACHE_HOME"] = str(CACHE_DIR)
+os.environ["TRANSFORMERS_CACHE"] = str(CACHE_DIR / "transformers")
 SUPPORTED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".aac", ".wma", ".mp4", ".mov", ".mkv"}
 
-os.environ.setdefault("HF_HOME", str(CACHE_DIR))
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
+logging.basicConfig(
+    filename=LOG_DIR / "audio_transcriber.log",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+    encoding="utf-8",
+)
+LOGGER = logging.getLogger("audio_transcriber")
+LOGGER.info("Application started; portable directory: %s", APP_DIR)
 
 
 class AudioTranscriberApp:
@@ -252,6 +274,7 @@ class AudioTranscriberApp:
     def set_audio_file(self, path):
         candidate = Path(path.strip("{}")).expanduser()
         if not candidate.exists():
+            LOGGER.error("Selected file does not exist: %s", candidate)
             messagebox.showerror("File not found", str(candidate))
             return
         if candidate.suffix.lower() not in SUPPORTED_EXTENSIONS:
@@ -259,6 +282,7 @@ class AudioTranscriberApp:
                 return
 
         self.audio_path = candidate
+        LOGGER.info("Selected audio file: %s", candidate)
         self.output_path = candidate.with_name(candidate.stem + "_transcript.txt")
         self.file_var.set(str(candidate))
         self._set_status("Ready to transcribe", None)
@@ -323,15 +347,17 @@ class AudioTranscriberApp:
             self.transcript_text = "\n".join(lines).strip() + "\n"
             self.output_path = self._unique_path(self.output_path)
             self.output_path.write_text(self.transcript_text, encoding="utf-8")
+            LOGGER.info("Transcription succeeded: input=%s output=%s", self.audio_path, self.output_path)
             self.events.put(("done", str(self.output_path)))
         except Exception as exc:
+            LOGGER.exception("Transcription failed while %s; input=%s", stage, self.audio_path)
             detail = f"Failed while {stage}.\n\n{type(exc).__name__}: {exc}"
             if "silero_vad_v6.onnx" in str(exc):
                 detail += "\n\nThe app package is missing faster-whisper's voice activity model. Reinstall the latest portable ZIP."
             missing_path = getattr(exc, "filename", None)
             if missing_path:
                 detail += f"\n\nMissing path: {missing_path}"
-            log_path = APP_DIR / "transcription_error.log"
+            log_path = LOG_DIR / "transcription_error.log"
             try:
                 with log_path.open("a", encoding="utf-8") as log_file:
                     log_file.write("\n" + "=" * 72 + "\n")
