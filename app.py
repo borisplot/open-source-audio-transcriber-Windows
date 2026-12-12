@@ -1,7 +1,9 @@
 import os
 import queue
 import shutil
+import sys
 import threading
+import traceback
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -16,7 +18,11 @@ except Exception:
     DND_AVAILABLE = False
 
 
-APP_DIR = Path(__file__).resolve().parent
+if getattr(sys, "frozen", False):
+    APP_DIR = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "OpenSourceAudioTranscriber"
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+else:
+    APP_DIR = Path(__file__).resolve().parent
 CACHE_DIR = APP_DIR / "model_cache"
 SUPPORTED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".aac", ".wma", ".mp4", ".mov", ".mkv"}
 
@@ -276,6 +282,7 @@ class AudioTranscriberApp:
         self.worker.start()
 
     def _transcribe_worker(self):
+        stage = "starting transcription"
         try:
             from faster_whisper import WhisperModel
 
@@ -283,9 +290,13 @@ class AudioTranscriberApp:
             language = self.language_var.get()
             language_arg = None if language == "auto" else language
 
+            stage = f"loading the {model_name} model (an internet connection may be needed the first time)"
             self.events.put(("progress", (2, f"Loading {model_name} model")))
             model = WhisperModel(model_name, device="cpu", compute_type="int8", download_root=str(CACHE_DIR / "models"))
 
+            stage = f"decoding the selected audio and running voice activity detection: {self.audio_path}"
+            if not self.audio_path.is_file():
+                raise FileNotFoundError(f"The selected audio file is no longer available: {self.audio_path}")
             self.events.put(("progress", (5, "Transcribing")))
             segments, info = model.transcribe(
                 str(self.audio_path),
@@ -308,12 +319,29 @@ class AudioTranscriberApp:
                     self.events.put(("progress", (percent, "Transcribing")))
                 self.events.put(("append", line + "\n"))
 
+            stage = f"saving the transcript: {self.output_path}"
             self.transcript_text = "\n".join(lines).strip() + "\n"
             self.output_path = self._unique_path(self.output_path)
             self.output_path.write_text(self.transcript_text, encoding="utf-8")
             self.events.put(("done", str(self.output_path)))
         except Exception as exc:
-            self.events.put(("error", str(exc)))
+            detail = f"Failed while {stage}.\n\n{type(exc).__name__}: {exc}"
+            if "silero_vad_v6.onnx" in str(exc):
+                detail += "\n\nThe app package is missing faster-whisper's voice activity model. Reinstall the latest portable ZIP."
+            missing_path = getattr(exc, "filename", None)
+            if missing_path:
+                detail += f"\n\nMissing path: {missing_path}"
+            log_path = APP_DIR / "transcription_error.log"
+            try:
+                with log_path.open("a", encoding="utf-8") as log_file:
+                    log_file.write("\n" + "=" * 72 + "\n")
+                    log_file.write(f"Selected audio: {self.audio_path}\n")
+                    log_file.write(f"Stage: {stage}\n\n")
+                    log_file.write(traceback.format_exc())
+                detail += f"\n\nFull diagnostic details saved to:\n{log_path}"
+            except OSError as log_error:
+                detail += f"\n\nCould not save diagnostic log: {log_error}"
+            self.events.put(("error", detail))
 
     def _process_events(self):
         try:
