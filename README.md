@@ -4,7 +4,7 @@ An open-source Windows desktop app for transcribing audio and video locally with
 
 ## Portable app
 
-The app is distributed as a portable folder inside a ZIP. Extract the complete ZIP to a folder you can write to, then run `Windows Audio Transcriber.exe`. No Python installation or setup is required. Run `install.bat` if you want a desktop shortcut named **Audio Transcriber**. The shortcut points to the extracted folder, so keep the folder together and in place.
+The app is distributed as a portable folder inside a ZIP. Extract the complete ZIP to a folder you can write to, then run `Windows Audio Transcriber.exe`. No installer, Python installation, or separate setup is required. Keep the executable and `_internal` library folder together; you can move the complete app folder to another writable location or USB drive.
 
 The first transcription downloads the selected Whisper model and needs an internet connection. Model downloads, diagnostic and success logs, and temporary files are stored in `model_cache`, `logs`, and `temp` beside the executable. This keeps the app's runtime files together and lets you move the whole folder to another Windows PC. Use a writable folder (for example, Documents or a USB drive), not `Program Files`.
 
