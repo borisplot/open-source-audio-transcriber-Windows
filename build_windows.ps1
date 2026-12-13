@@ -63,9 +63,12 @@ try {
     }
 
     $packagePath = Join-Path $distPath 'Windows Audio Transcriber'
-    Copy-Item (Join-Path $projectRoot 'packaging\install.bat') $packagePath -Force
-    Copy-Item (Join-Path $projectRoot 'packaging\install.ps1') $packagePath -Force
     Copy-Item (Join-Path $projectRoot 'README.md') (Join-Path $packagePath 'README.txt') -Force
+    foreach ($folderName in @('logs', 'model_cache', 'temp')) {
+        $runtimeFolder = Join-Path $packagePath $folderName
+        New-Item -ItemType Directory -Path $runtimeFolder -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $runtimeFolder '.keep') -Value 'Runtime files are stored in this folder.' -Encoding ascii
+    }
 
     $zipPath = Join-Path $distPath 'Windows-Audio-Transcriber-Portable.zip'
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
