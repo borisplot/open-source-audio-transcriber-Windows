@@ -2,6 +2,10 @@
 
 An open-source Windows desktop app for transcribing audio and video locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper).
 
+## Download
+
+[Download the latest portable ZIP](https://github.com/borisplot/open-source-audio-transcriber-Windows/releases/latest/download/Windows-Audio-Transcriber-Portable.zip) from GitHub Releases. Extract it and run `Windows Audio Transcriber.exe`. Version tags beginning with `v` build and publish a release automatically. Until the first versioned release is published, use the ZIP artifact from a successful run on the [Actions page](https://github.com/borisplot/open-source-audio-transcriber-Windows/actions/workflows/build-windows.yml).
+
 ## Portable app
 
 The app is distributed as a portable folder inside a ZIP. Extract the complete ZIP to a folder you can write to, then run `Windows Audio Transcriber.exe`. No installer, Python installation, or separate setup is required. Keep the executable and `_internal` library folder together; you can move the complete app folder to another writable location or USB drive.
